@@ -271,6 +271,62 @@ export function getContactForEmail(emailId: string): Contact | null {
   return row ? rowToContact(row) : null;
 }
 
+export function getEmailWithContact(
+  emailId: string,
+): { email: GeneratedEmail; contact: Contact } | null {
+  const db = getDb();
+  const row = db
+    .prepare(
+      `SELECT
+         e.id AS e_id, e.campaign_id AS e_campaign_id, e.contact_id AS e_contact_id,
+         e.step AS e_step, e.subject AS e_subject, e.body AS e_body,
+         e.hook_used AS e_hook_used, e.status AS e_status,
+         e.sent_at AS e_sent_at, e.updated_at AS e_updated_at,
+         c.id AS c_id, c.first_name, c.last_name, c.title, c.email AS c_email,
+         c.linkedin_url, c.company_name, c.company_domain, c.company_city,
+         c.company_stage, c.company_employee_count, c.company_industry,
+         c.company_description, c.company_recent_signal
+       FROM emails e
+       INNER JOIN contacts c ON c.id = e.contact_id
+       WHERE e.id = ?`,
+    )
+    .get(emailId) as
+    | (Record<string, string | number | null> & { e_id: string })
+    | undefined;
+  if (!row) return null;
+  const email: GeneratedEmail = {
+    id: row.e_id as string,
+    campaignId: row.e_campaign_id as string,
+    contactId: row.e_contact_id as string,
+    step: row.e_step as number,
+    subject: row.e_subject as string,
+    body: row.e_body as string,
+    hookUsed: row.e_hook_used as string,
+    status: row.e_status as EmailStatus,
+    sentAt: (row.e_sent_at as string | null) ?? null,
+    updatedAt: row.e_updated_at as string,
+  };
+  const contact: Contact = {
+    id: row.c_id as string,
+    firstName: row.first_name as string,
+    lastName: row.last_name as string,
+    title: row.title as string,
+    email: row.c_email as string,
+    linkedinUrl: row.linkedin_url as string,
+    company: {
+      name: row.company_name as string,
+      domain: row.company_domain as string,
+      city: row.company_city as string,
+      stage: row.company_stage as string,
+      employeeCount: row.company_employee_count as number,
+      industry: row.company_industry as string,
+      description: row.company_description as string,
+      recentSignal: row.company_recent_signal as string,
+    },
+  };
+  return { email, contact };
+}
+
 export function replaceEmail(
   id: string,
   subject: string,

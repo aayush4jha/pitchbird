@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import type { Contact, EmailStatus, GeneratedEmail } from "@/lib/types";
 import {
   regenerateEmailAction,
+  sendEmailAction,
   setEmailStatusAction,
   updateEmailAction,
 } from "@/app/actions";
@@ -32,6 +33,8 @@ export function ContactEmailRow({ contact, email, index }: Props) {
   const [isSaving, startSaving] = useTransition();
   const [isAdvancing, startAdvancing] = useTransition();
   const [isRegenerating, startRegenerating] = useTransition();
+  const [isSending, startSending] = useTransition();
+  const [lastSend, setLastSend] = useState<string | null>(null);
 
   const next = NEXT_ACTION[email.status];
 
@@ -74,6 +77,26 @@ export function ContactEmailRow({ contact, email, index }: Props) {
     startRegenerating(async () => {
       const r = await regenerateEmailAction(email.id);
       if (!r.ok) setError(r.error);
+    });
+  }
+
+  function sendNow() {
+    const confirmMsg =
+      "Send this email now?\n\nIf SMTP_HOST is configured in .env.local, this sends a real email. Otherwise it's logged to the server console.";
+    if (!confirm(confirmMsg)) return;
+    setError(null);
+    setLastSend(null);
+    startSending(async () => {
+      const r = await sendEmailAction(email.id);
+      if (r.ok) {
+        setLastSend(
+          r.data.mode === "smtp"
+            ? `Sent via SMTP · ${r.data.messageId}`
+            : `Logged to console (no SMTP configured)`,
+        );
+      } else {
+        setError(r.error);
+      }
     });
   }
 
@@ -209,6 +232,11 @@ export function ContactEmailRow({ contact, email, index }: Props) {
               </div>
 
               {error && <p className="mt-3 text-xs text-brand">{error}</p>}
+              {lastSend && (
+                <p className="mt-3 text-xs text-emerald-600 dark:text-emerald-400">
+                  {lastSend}
+                </p>
+              )}
 
               <div className="mt-4 flex items-center gap-2 flex-wrap">
                 {next && (
@@ -218,6 +246,15 @@ export function ContactEmailRow({ contact, email, index }: Props) {
                     className="rounded-md bg-ink-900 dark:bg-ink-50 text-ink-50 dark:text-ink-900 px-3 py-1.5 text-xs font-medium hover:bg-brand dark:hover:bg-brand disabled:opacity-40 transition"
                   >
                     {isAdvancing ? "…" : next.label + " →"}
+                  </button>
+                )}
+                {(email.status === "approved" || email.status === "draft") && (
+                  <button
+                    onClick={sendNow}
+                    disabled={isSending}
+                    className="rounded-md border border-brand bg-brand/5 text-brand px-3 py-1.5 text-xs font-medium hover:bg-brand hover:text-white disabled:opacity-40 transition"
+                  >
+                    {isSending ? "Sending…" : "Send now"}
                   </button>
                 )}
                 <button

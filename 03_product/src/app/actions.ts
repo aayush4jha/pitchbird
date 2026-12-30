@@ -3,11 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { parseIcp } from "@/lib/icp-parser";
-import { filterMockContacts } from "@/lib/mock-contacts";
+import { sourceContacts } from "@/lib/sourcing";
 import { writeEmail, writeEmailsForContacts } from "@/lib/email-writer";
 import {
   deleteCampaign,
   getContactForEmail,
+  getEmailWithContact,
   getSenderProfile,
   insertCampaign,
   replaceEmail,
@@ -15,6 +16,8 @@ import {
   setSenderProfile,
   updateEmailContent,
 } from "@/lib/db/queries";
+import { getSender } from "@/lib/send";
+import { pollInboxOnce } from "@/lib/replies/imap-poller";
 import type { EmailStatus, SenderProfile } from "@/lib/types";
 
 type ActionResult<T = void> =
@@ -45,17 +48,9 @@ export async function createCampaign(input: {
 
   try {
     const { filters, costUsd: parseCost } = await parseIcp(description);
-    const contacts = filterMockContacts(
-      {
-        location: filters.location,
-        stage: filters.stage,
-        industry: filters.industry,
-        companySize: filters.companySize,
-      },
-      contactLimit,
-    );
+    const sourced = await sourceContacts({ filters, limit: contactLimit });
     const { emails, costUsd: writeCost } = await writeEmailsForContacts(
-      contacts,
+      sourced.contacts,
       sender,
     );
 
@@ -63,8 +58,8 @@ export async function createCampaign(input: {
       name: name.trim() || filters.summary.slice(0, 60),
       description,
       filters,
-      costUsd: parseCost + writeCost,
-      contacts,
+      costUsd: parseCost + writeCost + (sourced.costUsd ?? 0),
+      contacts: sourced.contacts,
       emails: emails.map((e) => ({
         contactId: e.contactId,
         step: 1,
@@ -139,4 +134,61 @@ export async function saveSenderAction(
   setSenderProfile(profile);
   revalidatePath("/settings");
   return { ok: true, data: undefined };
+}
+
+export async function sendEmailAction(
+  emailId: string,
+): Promise<ActionResult<{ messageId: string; mode: "smtp" | "log" }>> {
+  const packed = getEmailWithContact(emailId);
+  if (!packed) return { ok: false, error: "Email not found." };
+  const { email, contact } = packed;
+  const sender = getSenderProfile();
+  const backend = getSender();
+
+  const result = await backend.send({
+    to: contact.email,
+    toName: `${contact.firstName} ${contact.lastName}`,
+    from: sender.email,
+    fromName: sender.name,
+    subject: email.subject,
+    body: email.body,
+    replyTo: sender.email,
+  });
+
+  if (!result.ok) return { ok: false, error: result.error };
+
+  setEmailStatus(emailId, "sent");
+  revalidatePath("/");
+  revalidatePath(`/campaigns/${email.campaignId}`);
+  return {
+    ok: true,
+    data: { messageId: result.messageId, mode: backend.kind },
+  };
+}
+
+export async function senderBackendStatus(): Promise<{
+  kind: "smtp" | "log";
+  configured: boolean;
+}> {
+  const s = getSender();
+  return { kind: s.kind, configured: s.kind !== "log" };
+}
+
+export async function pollInboxAction(): Promise<
+  ActionResult<{ checked: number; matched: number; classified: number; costUsd: number }>
+> {
+  if (!process.env.IMAP_HOST || !process.env.IMAP_USER || !process.env.IMAP_PASS) {
+    return {
+      ok: false,
+      error: "IMAP not configured. Set IMAP_HOST / IMAP_USER / IMAP_PASS in .env.local.",
+    };
+  }
+  try {
+    const stats = await pollInboxOnce({ lookback: 50 });
+    revalidatePath("/");
+    revalidatePath("/campaigns");
+    return { ok: true, data: stats };
+  } catch (err) {
+    return { ok: false, error: (err as Error).message };
+  }
 }

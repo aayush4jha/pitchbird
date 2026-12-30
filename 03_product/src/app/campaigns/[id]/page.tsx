@@ -1,11 +1,12 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getCampaignDetail } from "@/lib/db/queries";
+import { listRepliesForCampaign } from "@/lib/replies/queries";
 import { PageHeader } from "@/components/page-header";
 import { FiltersPanel } from "@/components/filters-panel";
 import { ContactEmailRow } from "@/components/contact-email-row";
 import { CampaignActions } from "@/components/campaign-actions";
 import { ExportCsvButton } from "@/components/export-csv-button";
+import { RepliesPanel } from "@/components/replies-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,7 @@ export default async function CampaignDetail({
   if (!detail) notFound();
 
   const { campaign, contacts, emails } = detail;
+  const replies = listRepliesForCampaign(id);
   const emailsByContact = new Map(emails.map((e) => [e.contactId, e]));
 
   const stats = {
@@ -59,6 +61,8 @@ export default async function CampaignDetail({
 
       <div className="space-y-6">
         <FiltersPanel filters={campaign.filters} />
+
+        <RepliesPanel replies={replies} />
 
         <section>
           <div className="flex items-center justify-between mb-4">

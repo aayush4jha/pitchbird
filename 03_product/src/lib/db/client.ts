@@ -67,6 +67,25 @@ function migrate(db: Database.Database) {
       key   TEXT PRIMARY KEY,
       value TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS replies (
+      id                  TEXT PRIMARY KEY,
+      email_id            TEXT NOT NULL REFERENCES emails(id) ON DELETE CASCADE,
+      campaign_id         TEXT NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+      from_email          TEXT NOT NULL,
+      received_at         TEXT NOT NULL,
+      message_id          TEXT,
+      body                TEXT NOT NULL,
+      intent              TEXT NOT NULL,
+      confidence          REAL NOT NULL,
+      summary             TEXT NOT NULL,
+      suggested_reply     TEXT,
+      booking_cue         INTEGER NOT NULL DEFAULT 0,
+      created_at          TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_replies_email ON replies(email_id);
+    CREATE INDEX IF NOT EXISTS idx_replies_campaign ON replies(campaign_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_replies_message ON replies(message_id) WHERE message_id IS NOT NULL;
   `);
 }
 
