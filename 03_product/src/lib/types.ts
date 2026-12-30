@@ -8,6 +8,17 @@ export type IcpFilters = {
   summary: string;
 };
 
+export type Company = {
+  name: string;
+  domain: string;
+  city: string;
+  stage: string;
+  employeeCount: number;
+  industry: string;
+  description: string;
+  recentSignal: string;
+};
+
 export type Contact = {
   id: string;
   firstName: string;
@@ -15,16 +26,7 @@ export type Contact = {
   title: string;
   email: string;
   linkedinUrl: string;
-  company: {
-    name: string;
-    domain: string;
-    city: string;
-    stage: string;
-    employeeCount: number;
-    industry: string;
-    description: string;
-    recentSignal: string;
-  };
+  company: Company;
 };
 
 export type SenderProfile = {
@@ -37,16 +39,64 @@ export type SenderProfile = {
   calLink: string;
 };
 
-export type GeneratedEmail = {
+export type EmailStatus =
+  | "draft"
+  | "approved"
+  | "sent"
+  | "replied"
+  | "booked"
+  | "bounced"
+  | "unsubscribed";
+
+export type DraftEmail = {
   contactId: string;
   subject: string;
   body: string;
   hookUsed: string;
 };
 
-export type CampaignResult = {
+export type GeneratedEmail = {
+  id: string;
+  campaignId: string;
+  contactId: string;
+  step: number;
+  subject: string;
+  body: string;
+  hookUsed: string;
+  status: EmailStatus;
+  sentAt: string | null;
+  updatedAt: string;
+};
+
+export type Campaign = {
+  id: string;
+  name: string;
+  description: string;
   filters: IcpFilters;
+  costUsd: number;
+  createdAt: string;
+};
+
+export type CampaignWithStats = Campaign & {
+  contactCount: number;
+  emailCount: number;
+  sentCount: number;
+  repliedCount: number;
+  bookedCount: number;
+};
+
+export type CampaignDetail = {
+  campaign: Campaign;
   contacts: Contact[];
   emails: GeneratedEmail[];
-  costUsd: number;
+};
+
+export type DashboardStats = {
+  totalCampaigns: number;
+  totalContacts: number;
+  totalEmails: number;
+  totalCostUsd: number;
+  sentCount: number;
+  repliedCount: number;
+  bookedCount: number;
 };

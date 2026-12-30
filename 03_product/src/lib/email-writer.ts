@@ -1,5 +1,5 @@
 import { anthropic, estimateCostUsd, extractJson, extractText, MODELS } from "./claude";
-import type { Contact, GeneratedEmail, SenderProfile } from "./types";
+import type { Contact, DraftEmail, SenderProfile } from "./types";
 
 const WRITER_SYSTEM = `You write cold emails for Indian B2B outbound. You are writing on behalf of {{SENDER_NAME}}, {{SENDER_ROLE}} of {{SENDER_COMPANY}}.
 
@@ -44,7 +44,7 @@ function render(template: string, vars: Record<string, string>): string {
 export async function writeEmail(
   contact: Contact,
   sender: SenderProfile,
-): Promise<{ email: GeneratedEmail; costUsd: number }> {
+): Promise<{ email: DraftEmail; costUsd: number }> {
   const system = render(WRITER_SYSTEM, {
     SENDER_NAME: sender.name,
     SENDER_ROLE: sender.role,
@@ -78,7 +78,7 @@ export async function writeEmail(
   const text = extractText(response);
   const parsed = extractJson<{ subject: string; body: string; hookUsed: string }>(text);
 
-  const email: GeneratedEmail = {
+  const email: DraftEmail = {
     contactId: contact.id,
     subject: parsed.subject,
     body: parsed.body,
@@ -96,7 +96,7 @@ export async function writeEmail(
 export async function writeEmailsForContacts(
   contacts: Contact[],
   sender: SenderProfile,
-): Promise<{ emails: GeneratedEmail[]; costUsd: number }> {
+): Promise<{ emails: DraftEmail[]; costUsd: number }> {
   const results = await Promise.all(contacts.map((c) => writeEmail(c, sender)));
   const emails = results.map((r) => r.email);
   const costUsd = results.reduce((sum, r) => sum + r.costUsd, 0);

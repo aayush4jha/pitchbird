@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import { Sidebar } from "@/components/sidebar";
 
 export const metadata: Metadata = {
   title: "Pitchbird — AI SDR for Indian B2B",
@@ -14,7 +15,12 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body className="min-h-screen bg-ink-50 dark:bg-ink-950">
+        <div className="flex min-h-screen">
+          <Sidebar />
+          <div className="flex-1 min-w-0">{children}</div>
+        </div>
+      </body>
     </html>
   );
 }
