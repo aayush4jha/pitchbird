@@ -1,0 +1,40 @@
+# deps
+node_modules/
+.pnpm-store/
+.yarn/
+
+# builds
+.next/
+dist/
+build/
+out/
+
+# env
+.env
+.env.*
+!.env.example
+
+# logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# runtime
+.turbo/
+.vercel/
+.cache/
+coverage/
+
+# local only
+04_calls/*-private.md
+05_customers/*-private.md
